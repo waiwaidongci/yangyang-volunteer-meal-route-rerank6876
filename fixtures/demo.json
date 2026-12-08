@@ -1,0 +1,369 @@
+[
+  {
+    "action": "stage-meal-shifts",
+    "data": {
+      "feed": "morning-feed",
+      "rows": [
+        {
+          "id": "rose-team",
+          "base": "depot",
+          "capacity": 2,
+          "edges": [
+            {
+              "from": "depot",
+              "to": "kitchen",
+              "seconds": 30
+            },
+            {
+              "from": "kitchen",
+              "to": "hall",
+              "seconds": 40
+            },
+            {
+              "from": "hall",
+              "to": "tower",
+              "seconds": 50
+            },
+            {
+              "from": "kitchen",
+              "to": "tower",
+              "seconds": 160
+            }
+          ],
+          "from_at": 1796680500,
+          "until_at": 1796683600
+        },
+        {
+          "id": "sat-team",
+          "base": "depot",
+          "capacity": 2,
+          "edges": [
+            {
+              "from": "depot",
+              "to": "kitchen",
+              "seconds": 30
+            },
+            {
+              "from": "kitchen",
+              "to": "hall",
+              "seconds": 40
+            },
+            {
+              "from": "hall",
+              "to": "tower",
+              "seconds": 50
+            },
+            {
+              "from": "kitchen",
+              "to": "tower",
+              "seconds": 160
+            }
+          ],
+          "from_at": 1796683500,
+          "until_at": 1796683600
+        },
+        {
+          "id": "unknown-hub",
+          "base": "unlisted",
+          "capacity": 2,
+          "edges": [
+            {
+              "from": "depot",
+              "to": "kitchen",
+              "seconds": 30
+            },
+            {
+              "from": "kitchen",
+              "to": "hall",
+              "seconds": 40
+            },
+            {
+              "from": "hall",
+              "to": "tower",
+              "seconds": 50
+            },
+            {
+              "from": "kitchen",
+              "to": "tower",
+              "seconds": 160
+            }
+          ],
+          "from_at": 1796680500,
+          "until_at": 1796683600
+        }
+      ]
+    },
+    "expect": {
+      "accepted": 2
+    }
+  },
+  {
+    "action": "publish-meal-route-network",
+    "data": {
+      "feed": "morning-feed",
+      "expected_version": 0,
+      "reason": "发布当日整理过的来源目录"
+    },
+    "expect": {
+      "version": 1
+    }
+  },
+  {
+    "action": "record-runner-checkin",
+    "data": {
+      "fact_id": "verified-1",
+      "subject": "rose-team",
+      "recorded_at": 1796679988,
+      "effective_at": 1796679988,
+      "state": {
+        "on_duty": true,
+        "capacity": 2
+      },
+      "expected_event": 0
+    },
+    "expect": {
+      "event": 1
+    }
+  },
+  {
+    "action": "rerank-meal-routes",
+    "data": {
+      "plan_id": "first-match",
+      "known_at": 1796680000,
+      "start_at": 1796680600,
+      "end_at": 1796682400,
+      "pickups": [
+        {
+          "code": "tray-01",
+          "location": "kitchen",
+          "start_at": 1796680550,
+          "end_at": 1796681800
+        }
+      ],
+      "deliveries": [
+        {
+          "code": "hall-3f",
+          "location": "hall",
+          "start_at": 1796680750,
+          "end_at": 1796681100,
+          "pickup": "tray-01",
+          "priority": 4,
+          "building": "hall"
+        },
+        {
+          "code": "tower-6a",
+          "location": "tower",
+          "start_at": 1796680800,
+          "end_at": 1796681400,
+          "pickup": "tray-01",
+          "priority": 5,
+          "building": "tower"
+        }
+      ],
+      "thermal_seconds": 420,
+      "minimum_served": 2
+    },
+    "expect": {
+      "status": "recommendations",
+      "version": 1
+    }
+  },
+  {
+    "action": "open-meal-handoff",
+    "data": {
+      "plan_id": "first-match",
+      "option_id": "rose-team",
+      "handoff": "first-review",
+      "actor": "op-lin",
+      "at": 1796680008
+    },
+    "expect": {
+      "state": "review",
+      "sequence": 1
+    }
+  },
+  {
+    "action": "record-runner-checkin",
+    "data": {
+      "fact_id": "changed-2",
+      "subject": "rose-team",
+      "recorded_at": 1796680020,
+      "effective_at": 1796680020,
+      "state": {
+        "on_duty": false,
+        "capacity": 0
+      },
+      "expected_event": 1
+    },
+    "expect": {
+      "event": 2
+    }
+  },
+  {
+    "action": "recheck-proposal",
+    "data": {
+      "plan_id": "first-match",
+      "option_id": "rose-team",
+      "known_at": 1796680023
+    },
+    "expect": {
+      "validity": "no_longer_recommended"
+    }
+  },
+  {
+    "action": "review-meal-handoff",
+    "data": {
+      "handoff": "first-review",
+      "expected_sequence": 1,
+      "action": "approve",
+      "actor": "op-mira",
+      "at": 1796680025,
+      "note": "复核本地状态和候选承诺"
+    },
+    "error": 409
+  },
+  {
+    "action": "rerank-meal-routes",
+    "data": {
+      "plan_id": "blocked-match",
+      "known_at": 1796680026,
+      "start_at": 1796680600,
+      "end_at": 1796682400,
+      "pickups": [
+        {
+          "code": "tray-01",
+          "location": "kitchen",
+          "start_at": 1796680550,
+          "end_at": 1796681800
+        }
+      ],
+      "deliveries": [
+        {
+          "code": "hall-3f",
+          "location": "hall",
+          "start_at": 1796680750,
+          "end_at": 1796681100,
+          "pickup": "tray-01",
+          "priority": 4,
+          "building": "hall"
+        },
+        {
+          "code": "tower-6a",
+          "location": "tower",
+          "start_at": 1796680800,
+          "end_at": 1796681400,
+          "pickup": "tray-01",
+          "priority": 5,
+          "building": "tower"
+        }
+      ],
+      "thermal_seconds": 420,
+      "minimum_served": 2
+    },
+    "expect": {
+      "status": "no_match"
+    }
+  },
+  {
+    "action": "record-runner-checkin",
+    "data": {
+      "fact_id": "restored-3",
+      "subject": "rose-team",
+      "recorded_at": 1796680045,
+      "effective_at": 1796680045,
+      "state": {
+        "on_duty": true,
+        "capacity": 2
+      },
+      "expected_event": 2
+    },
+    "expect": {
+      "event": 3
+    }
+  },
+  {
+    "action": "rerank-meal-routes",
+    "data": {
+      "plan_id": "fresh-match",
+      "known_at": 1796680050,
+      "start_at": 1796680600,
+      "end_at": 1796682400,
+      "pickups": [
+        {
+          "code": "tray-01",
+          "location": "kitchen",
+          "start_at": 1796680550,
+          "end_at": 1796681800
+        }
+      ],
+      "deliveries": [
+        {
+          "code": "hall-3f",
+          "location": "hall",
+          "start_at": 1796680750,
+          "end_at": 1796681100,
+          "pickup": "tray-01",
+          "priority": 4,
+          "building": "hall"
+        },
+        {
+          "code": "tower-6a",
+          "location": "tower",
+          "start_at": 1796680800,
+          "end_at": 1796681400,
+          "pickup": "tray-01",
+          "priority": 5,
+          "building": "tower"
+        }
+      ],
+      "thermal_seconds": 420,
+      "minimum_served": 2
+    },
+    "expect": {
+      "status": "recommendations"
+    }
+  },
+  {
+    "action": "open-meal-handoff",
+    "data": {
+      "plan_id": "fresh-match",
+      "option_id": "rose-team",
+      "handoff": "fresh-review",
+      "actor": "op-lin",
+      "at": 1796680051
+    },
+    "expect": {
+      "state": "review"
+    }
+  },
+  {
+    "action": "review-meal-handoff",
+    "data": {
+      "handoff": "fresh-review",
+      "expected_sequence": 1,
+      "action": "approve",
+      "actor": "op-mira",
+      "at": 1796680052,
+      "note": "复核本地状态和候选承诺"
+    },
+    "expect": {
+      "state": "approved",
+      "sequence": 2
+    }
+  },
+  {
+    "action": "review-meal-handoff",
+    "data": {
+      "handoff": "fresh-review",
+      "expected_sequence": 2,
+      "action": "complete",
+      "actor": "op-mira",
+      "at": 1796682400,
+      "note": "核对交接结果，完结本单"
+    },
+    "expect": {
+      "state": "completed",
+      "sequence": 3
+    }
+  }
+]

@@ -1,0 +1,92 @@
+{
+  "feed": "morning-feed",
+  "rows": [
+    {
+      "id": "rose-team",
+      "base": "depot",
+      "capacity": 2,
+      "edges": [
+        {
+          "from": "depot",
+          "to": "kitchen",
+          "seconds": 30
+        },
+        {
+          "from": "kitchen",
+          "to": "hall",
+          "seconds": 40
+        },
+        {
+          "from": "hall",
+          "to": "tower",
+          "seconds": 50
+        },
+        {
+          "from": "kitchen",
+          "to": "tower",
+          "seconds": 160
+        }
+      ],
+      "from_at": 1796680500,
+      "until_at": 1796683600
+    },
+    {
+      "id": "sat-team",
+      "base": "depot",
+      "capacity": 2,
+      "edges": [
+        {
+          "from": "depot",
+          "to": "kitchen",
+          "seconds": 30
+        },
+        {
+          "from": "kitchen",
+          "to": "hall",
+          "seconds": 40
+        },
+        {
+          "from": "hall",
+          "to": "tower",
+          "seconds": 50
+        },
+        {
+          "from": "kitchen",
+          "to": "tower",
+          "seconds": 160
+        }
+      ],
+      "from_at": 1796683500,
+      "until_at": 1796683600
+    },
+    {
+      "id": "unknown-hub",
+      "base": "unlisted",
+      "capacity": 2,
+      "edges": [
+        {
+          "from": "depot",
+          "to": "kitchen",
+          "seconds": 30
+        },
+        {
+          "from": "kitchen",
+          "to": "hall",
+          "seconds": 40
+        },
+        {
+          "from": "hall",
+          "to": "tower",
+          "seconds": 50
+        },
+        {
+          "from": "kitchen",
+          "to": "tower",
+          "seconds": 160
+        }
+      ],
+      "from_at": 1796680500,
+      "until_at": 1796683600
+    }
+  ]
+}

@@ -1,0 +1,179 @@
+@base = http://127.0.0.1:19808
+
+GET {{base}}/health
+
+###
+
+GET {{base}}/v1/actions
+
+###
+
+# 1. Expected HTTP 200
+POST {{base}}/v1/actions/stage-meal-shifts
+Content-Type: application/json
+
+{
+  "feed": "morning-feed",
+  "rows": [
+    {
+      "id": "rose-team",
+      "base": "depot",
+      "capacity": 2,
+      "edges": [
+        {
+          "from": "depot",
+          "to": "kitchen",
+          "seconds": 30
+        },
+        {
+          "from": "kitchen",
+          "to": "hall",
+          "seconds": 40
+        },
+        {
+          "from": "hall",
+          "to": "tower",
+          "seconds": 50
+        },
+        {
+          "from": "kitchen",
+          "to": "tower",
+          "seconds": 160
+        }
+      ],
+      "from_at": 1796680500,
+      "until_at": 1796683600
+    },
+    {
+      "id": "sat-team",
+      "base": "depot",
+      "capacity": 2,
+      "edges": [
+        {
+          "from": "depot",
+          "to": "kitchen",
+          "seconds": 30
+        },
+        {
+          "from": "kitchen",
+          "to": "hall",
+          "seconds": 40
+        },
+        {
+          "from": "hall",
+          "to": "tower",
+          "seconds": 50
+        },
+        {
+          "from": "kitchen",
+          "to": "tower",
+          "seconds": 160
+        }
+      ],
+      "from_at": 1796683500,
+      "until_at": 1796683600
+    },
+    {
+      "id": "unknown-hub",
+      "base": "unlisted",
+      "capacity": 2,
+      "edges": [
+        {
+          "from": "depot",
+          "to": "kitchen",
+          "seconds": 30
+        },
+        {
+          "from": "kitchen",
+          "to": "hall",
+          "seconds": 40
+        },
+        {
+          "from": "hall",
+          "to": "tower",
+          "seconds": 50
+        },
+        {
+          "from": "kitchen",
+          "to": "tower",
+          "seconds": 160
+        }
+      ],
+      "from_at": 1796680500,
+      "until_at": 1796683600
+    }
+  ]
+}
+
+###
+
+# 2. Expected HTTP 200
+POST {{base}}/v1/actions/publish-meal-route-network
+Content-Type: application/json
+
+{
+  "feed": "morning-feed",
+  "expected_version": 0,
+  "reason": "发布当日整理过的来源目录"
+}
+
+###
+
+# 3. Expected HTTP 200
+POST {{base}}/v1/actions/record-runner-checkin
+Content-Type: application/json
+
+{
+  "fact_id": "verified-1",
+  "subject": "rose-team",
+  "recorded_at": 1796679988,
+  "effective_at": 1796679988,
+  "state": {
+    "on_duty": true,
+    "capacity": 2
+  },
+  "expected_event": 0
+}
+
+###
+
+# 4. Expected HTTP 200
+POST {{base}}/v1/actions/rerank-meal-routes
+Content-Type: application/json
+
+{
+  "plan_id": "first-match",
+  "known_at": 1796680000,
+  "start_at": 1796680600,
+  "end_at": 1796682400,
+  "pickups": [
+    {
+      "code": "tray-01",
+      "location": "kitchen",
+      "start_at": 1796680550,
+      "end_at": 1796681800
+    }
+  ],
+  "deliveries": [
+    {
+      "code": "hall-3f",
+      "location": "hall",
+      "start_at": 1796680750,
+      "end_at": 1796681100,
+      "pickup": "tray-01",
+      "priority": 4,
+      "building": "hall"
+    },
+    {
+      "code": "tower-6a",
+      "location": "tower",
+      "start_at": 1796680800,
+      "end_at": 1796681400,
+      "pickup": "tray-01",
+      "priority": 5,
+      "building": "tower"
+    }
+  ],
+  "thermal_seconds": 420,
+  "minimum_served": 2
+}
