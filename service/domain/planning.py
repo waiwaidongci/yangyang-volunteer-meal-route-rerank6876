@@ -3,7 +3,7 @@ import json
 
 from ..codec import encode, payload_hash
 from ..errors import ServiceError
-from . import feeds, operations
+from . import feeds, operations, reliability
 
 
 COMMON = ("plan_id", "known_at", "start_at", "end_at")
@@ -23,9 +23,18 @@ def claim(subject, start, end):
     return {"subject": feeds.token(subject, "subject"), "start_at": start, "end_at": end}
 
 
-def option(identity, score, claims, evidence, states):
-    return {"id": identity, "score": score, "claims": claims, "evidence": evidence,
-            "facts": {subject: fact.number for subject, fact in sorted(states.items()) if fact is not None}}
+def option(identity, score, claims, evidence, states, *, reliability=None, affected=False,
+           affected_reasons=None, crew_name=None):
+    result = {"id": identity, "score": score, "claims": claims, "evidence": evidence,
+              "facts": {subject: fact.number for subject, fact in sorted(states.items()) if fact is not None}}
+    if reliability is not None:
+        result["reliability"] = reliability
+    result["affected"] = bool(affected)
+    result["impacted"] = bool(affected)
+    result["affected_reasons"] = list(affected_reasons or [])
+    if crew_name is not None:
+        result["crew_name"] = crew_name
+    return result
 
 
 def conflicts(claims, booked):
@@ -34,11 +43,18 @@ def conflicts(claims, booked):
                    and taken["start_at"] < candidate["end_at"]})
 
 
-def evaluate(db, rules, request, known_at, start, end, bookings):
+def evaluate(db, rules, request, known_at, start, end, bookings,
+            reliability_window=reliability.DEFAULT_WINDOW_SECONDS, correction_id=None):
     active = feeds.active(db)
     rows = feeds.rows(db, active["feed"])
     states = operations.snapshot(db, known_at, start)
-    options, omissions = rules.propose(rows, request, states, start, end, bookings)
+    rel_index = reliability.index(db, states, known_at, reliability_window)
+    affected_subject = None
+    if correction_id is not None:
+        affected_subject = reliability.resolve_correction(db, correction_id)["subject"]
+    context = {"reliability": rel_index, "window_seconds": reliability_window,
+               "affected_subject": affected_subject, "correction_id": correction_id}
+    options, omissions = rules.propose(rows, request, states, start, end, bookings, context)
     identities = set()
     for item in options:
         identity = item["id"]
@@ -77,6 +93,12 @@ def make(db, data, rules, occupied):
     start, end = feeds.interval(data)
     if known > start:
         raise ValueError("Plan timestamp cannot follow the start of the proposed window")
+    window = reliability.DEFAULT_WINDOW_SECONDS
+    if "reliability_window_seconds" in data:
+        window = feeds.number(data["reliability_window_seconds"], "reliability_window_seconds",
+                              reliability.MIN_WINDOW_SECONDS, reliability.MAX_WINDOW_SECONDS)
+    correction_id = (feeds.token(data["correction_id"], "correction_id")
+                     if data.get("correction_id") else None)
     query = rules.query({key: value for key, value in data.items() if key not in COMMON})
     checksum = payload_hash(data)
     previous = db.execute("SELECT digest FROM business_plans WHERE plan_id=?", (identity,)).fetchone()
@@ -84,7 +106,8 @@ def make(db, data, rules, occupied):
         if previous["digest"] != checksum:
             raise ServiceError(409, "plan_conflict", "Use a different identifier for a new request")
         return present(get(db, identity))
-    active, options, omissions = evaluate(db, rules, query, known, start, end, occupied(db, start, end))
+    active, options, omissions = evaluate(db, rules, query, known, start, end,
+                                          occupied(db, start, end), window, correction_id)
     db.execute("INSERT INTO business_plans VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                (identity, active["version"], checksum, encode(query), encode(options), encode(omissions), known, start, end))
     return present(get(db, identity))

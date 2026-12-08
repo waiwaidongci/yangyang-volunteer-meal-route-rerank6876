@@ -1,18 +1,19 @@
 """Schedule hot meal pickups and flats using shortest paths and real delivery windows."""
 from heapq import heappop, heappush
 
-from . import feeds, operations, planning
+from . import feeds, operations, planning, reliability
 
 
 REQUIRED = ("pickups", "deliveries", "thermal_seconds", "minimum_served")
-OPTIONAL = ("limit",)
+OPTIONAL = ("limit", "reliability_window_seconds", "correction_id")
 SHIFT_FIELDS = ("id", "base", "capacity", "edges", "from_at", "until_at")
 
 
 def normalize(row):
-    feeds.fields(row, SHIFT_FIELDS)
+    feeds.fields(row, SHIFT_FIELDS, ("name",))
     first, last = feeds.interval(row, "from_at", "until_at")
     base = feeds.token(row["base"], "base")
+    name = feeds.text(row["name"], "name", 40) if row.get("name") else None
     raw = row["edges"]
     if not isinstance(raw, list) or not 1 <= len(raw) <= 80:
         raise ValueError("Shift road network needs 1–80 directed edges")
@@ -27,13 +28,31 @@ def normalize(row):
         edges.append([a, b, feeds.number(item["seconds"], "seconds", 10, 12000)])
     if not any(a == base for a, _, _ in edges):
         raise ValueError("Shift must link the pickup hub to the road network")
-    return {"id": feeds.token(row["id"], "id"), "base": base, "capacity": feeds.number(row["capacity"], "capacity", 1, 20),
+    return {"id": feeds.token(row["id"], "id"), "name": name or feeds.token(row["id"], "id"),
+            "base": base, "capacity": feeds.number(row["capacity"], "capacity", 1, 20),
             "edges": edges, "from_at": first, "until_at": last}
 
 
 def fact(subject, state):
-    feeds.fields(state, ("on_duty", "capacity"))
-    return {"on_duty": feeds.boolean(state["on_duty"], "on_duty"), "capacity": feeds.number(state["capacity"], "capacity", 0, 20)}
+    feeds.fields(state, ("on_duty", "capacity"), reliability.FACT_LATE_FIELDS)
+    result = {"on_duty": feeds.boolean(state["on_duty"], "on_duty"),
+              "capacity": feeds.number(state["capacity"], "capacity", 0, 20)}
+    raw_events = None
+    for key in ("late_records", "late_events", "lates"):
+        if key in state:
+            raw_events = state[key]
+            break
+    if raw_events is not None:
+        result["late_records"] = reliability.validate_events(raw_events)
+    for key in ("late_count", "recent_late_count"):
+        if key in state:
+            result["late_count"] = feeds.number(state[key], key, 0, 100)
+            break
+    for key in ("late_minutes", "late_total_minutes"):
+        if key in state:
+            result["late_minutes"] = feeds.number(state[key], key, 0, 10000)
+            break
+    return result
 
 
 def load_stops(values, fields, cap):
@@ -65,7 +84,7 @@ def query(data):
     minimum = feeds.number(data["minimum_served"], "minimum_served", 1, len(drops))
     return {"pickups": pickups, "deliveries": drops, "minimum_served": minimum,
             "thermal_seconds": feeds.number(data["thermal_seconds"], "thermal_seconds", 120, 10800),
-            "limit": feeds.number(data.get("limit", 4), "limit", 1, 10)}
+            "limit": feeds.number(data.get("limit", 4), "limit", 1, 100)}
 
 
 def distances(edges, origins):
@@ -158,7 +177,21 @@ def find_route(crew, request, start, end):
     return best
 
 
-def propose(rows, request, states, start, end, booked):
+def affected_flag(crew_id, view, affected_subject, correction_id):
+    """Whether this recommendation is changed by the new backfill record."""
+    if correction_id is not None and crew_id == affected_subject:
+        return True, [f"correction:{correction_id}"]
+    if view["late_count"] > 0:
+        return True, ["late_records"]
+    return False, []
+
+
+def propose(rows, request, states, start, end, booked, context=None):
+    context = context or {}
+    rel_index = context.get("reliability") or {}
+    window = context.get("window_seconds", reliability.DEFAULT_WINDOW_SECONDS)
+    affected_subject = context.get("affected_subject")
+    correction_id = context.get("correction_id")
     found, omitted = [], {}
     for row in rows:
         change = states.get(row["id"])
@@ -179,10 +212,18 @@ def propose(rows, request, states, start, end, booked):
         if planning.conflicts(claims, booked):
             omitted[row["id"]] = "shift_already_assigned"
             continue
+        view = rel_index.get(row["id"]) or reliability.zero_view(window)
+        affected, reasons = affected_flag(row["id"], view, affected_subject, correction_id)
         payload = {"stop_times": stops, "served": sorted(delivered), "unserved": sorted(request["deliveries"].keys() - delivered),
                    "buildings": -key[2], "completed_at": key[3], "thermal_limit_seconds": request["thermal_seconds"]}
-        option = planning.option(row["id"], -key[0], claims, payload, operations.referenced(states, [row["id"]]))
-        found.append((key, option))
+        option = planning.option(row["id"], -key[0], claims, payload, operations.referenced(states, [row["id"]]),
+                                 reliability=view, affected=affected, affected_reasons=reasons,
+                                 crew_name=row.get("name", row["id"]))
+        # Route quality first (-importance, -served, -buildings); reliability is
+        # the decisive tie-breaker for otherwise equal plans, then earlier finish
+        # and the deterministic route/id order keep the ranking stable.
+        rank_key = (key[0], key[1], key[2], view["late_count"], view["late_minutes"], key[3], key[4])
+        found.append((rank_key, option))
     found.sort(key=lambda item: (item[0], item[1]["id"]))
     return [option for _, option in found[:request["limit"]]], omitted
 

@@ -47,6 +47,8 @@ service/             业务服务包
     meal_routes.py     Schedule hot meal pickups and flats using shortest paths and real delivery windows.
     operations.py      Track source-independent live facts, including timestamped corrections and removals.
     planning.py        Save recommendations along with the evidence and usage claims each proposes.
+    reliability.py     Late-record evidence, reliability views and reliability-aware ranking inputs.
+    corrections.py     Post-backfill review: affected flags, unique handoff dispositions and decisions.
     workflow.py        Bind the online feed, facts, planning and review operations.
 tests/               领域规则、持久化、HTTP 与 CLI 的回归测试
 fixtures/            演示步骤及可复用业务示例输入
@@ -63,4 +65,5 @@ Makefile             test、demo 和 run 快捷命令
 
 - [HTTP 接口](docs/API.md)与[HTTP 示例请求](examples/actions.http)
 - [端到端演示](docs/SCENARIO.md)
+- [补录迟到记录与可靠性交接复核](docs/RELIABILITY.md)
 - [备份与恢复](docs/OPERATIONS.md)
